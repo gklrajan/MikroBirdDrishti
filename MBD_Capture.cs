@@ -213,9 +213,10 @@ namespace phx_live
             
             ///////////////////////////////////////
 
-            /* If you wnt to change the number of acquisition buffers, change here. 
-             * Can easily acquire at the frame rate we want (~560Hz) with just 2 buffers*/
-             * Frame loss is least at 20; also works for 949fps @1024x1024px            dwAcqNumBuffers = 20;
+            /* If you want to change the number of acquisition buffers, change here.
+             * Can easily acquire at the frame rate we want (~560Hz) with just 2 buffers.
+             * Frame loss is least at 20; also works for 949fps @1024x1024px */
+            dwAcqNumBuffers = 20;
 
             //////////////////////////////////////
 
@@ -554,11 +555,11 @@ namespace phx_live
 
                     FrameCheck = RealFrameCount; // assign the current number to FrameCheck before leaving
 
-                    /* Camera TimseStamp */
+                    /* Camera TimeStamp */
                     byte[] RealTimeStamp = new byte[4];
                     System.Buffer.BlockCopy(CXP_image, 4, RealTimeStamp, 0, 4);
                     // Array.Reverse(RealTimeStamp);
-                    uint RealTimeCounter = ((System.BitConverter.ToUInt32(RealTimeStamp, 0)) * 40) / 1000000; // based on time counter; 25MHz/40ns
+                    uint RealTimeCounter = (uint)(((ulong)System.BitConverter.ToUInt32(RealTimeStamp, 0) * 40UL) / 1000000UL); // based on time counter; 25MHz/40ns
                     // Console.WriteLine("Time = {0}", RealTimeCounter);
 
                    /* Calculated frame rate */
@@ -589,31 +590,35 @@ namespace phx_live
                     
 
                 /* Parsing bytes to create image and then save */
-                     Image <Gray, byte> depthImage = new Image<Gray, byte>(ROIxx, ROIyy); // again only int arguments allowed
-                     depthImage.Bytes = MBD_image;
+                double LED_intensity;
+                using (Image<Gray, byte> depthImage = new Image<Gray, byte>(ROIxx, ROIyy)) // again only int arguments allowed
+                {
+                    depthImage.Bytes = MBD_image;
 
-                     depthImage.ROI = new Rectangle(32, 132, 25, 25); // select 625 pixels around the LED
-                     var LED_Region = depthImage.GetAverage(depthImage); // calculate average intensity of these LED pixels
-                     var LED_intensity = LED_Region.Intensity;
+                    depthImage.ROI = new Rectangle(32, 132, 25, 25); // select 625 pixels around the LED
+                    var LED_Region = depthImage.GetAverage(depthImage); // calculate average intensity of these LED pixels
+                    LED_intensity = LED_Region.Intensity;
 
-                           if (LED_intensity > 200) // report when LED is ON or OFF
-                           { 
+                    if (LED_intensity > 200) // report when LED is ON or OFF
+                    {
+                        LEDStatus = 1;
+                    }
+                    else
+                    {
+                        LEDStatus = 0;
+                    }
 
-                               LEDStatus = 1;
-                           }
-                           else
-                           LEDStatus = 0;
+                    depthImage.ROI = Rectangle.Empty; // deselecting the ROI
 
-                depthImage.Bytes = MBD_image; // deselecting the ROI
+                    // string imagetimestamp = DateTime.Now.ToString("MM.dd.yyyy_HH.mm.ss.fff");
+                    // depthImage.Save("C:/Users/fdb/Documents/Gokul/Data/Images/" + imagetimestamp + ".tiff");
 
-                    //  string imagetimestamp = DateTime.Now.ToString("MM.dd.yyyy_HH.mm.ss.fff");
-                   //   depthImage.Save("C:/Users/fdb/Documents/Gokul/Data/Images/" + imagetimestamp + ".tiff");
-
-                /* Write images into a video. This is using AForge ffmpeg assembly  */
-                     Bitmap myImage = depthImage.ToBitmap(); //convert to a bitmap
-
-      //                writer.WriteVideoFrame(myImage);
-      //                myImage.Dispose();
+                    /* Write images into a video. This is using AForge ffmpeg assembly */
+                    using (Bitmap myImage = depthImage.ToBitmap()) // convert to a bitmap
+                    {
+                        // writer.WriteVideoFrame(myImage);
+                    }
+                }
 
                 /* Print acquisition parametrs to console window and write to disk in csv format */
                 string SystemStamp = DateTime.Now.ToString("ss.fff");
@@ -628,7 +633,7 @@ namespace phx_live
                 var csvLEDraw = LED_intensity.ToString();
                 var csvLED = LEDStatus.ToString();
 
-                var newLine = string.Format("{0},{1},{2},{3},{4},{5},{6}{7}", csvTime, csvFrame, csvFps, csvCalfps, SystemStamp, csvLED, ROIx, ROIy);
+                var newLine = string.Format("{0},{1},{2},{3},{4},{5},{6},{7}", csvTime, csvFrame, csvFps, csvCalfps, SystemStamp, csvLED, csvROIx, csvROIy);
                 csv.AppendLine(newLine);
 
                 /*  uint hBufferHandle = (uint)stBuffer.pvContext;
